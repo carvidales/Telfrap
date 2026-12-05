@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flujo de desarrollo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a status map for three partners and one developer, exact and calm
+   IDEA the network map at a station entrance: lines, stations, interchanges and a "you are here" pin
+   PICTURE the twelve stages as stations on three lines (main, GDPR, later WhatsApp), each coloured by its status
+   COLOUR deep transit green ground, white, lime-white for the main line and done work, coral for the GDPR gate and the pin; white below
+   TYPE Inter Tight 700 + Inter
+   LAYOUT laptop: finding across the top, wide map, ruled figure row, stage panel; phone: title, scrollable map, figures, panel with previous and next */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1613);--ink:light-dark(#0e1b17,#e4ece8);--mut:light-dark(#52615c,#9db0a8);--rule:light-dark(#d3ddd8,#2c3d37);--card:light-dark(#f3f7f5,#14211d);--acc:light-dark(#00463c,#7fd9b9);--acc2:light-dark(#9cc9b8,#2f6b5a);--g:light-dark(#00463c,#00332b);--lime:#e6f5c8;--coral:#ff6f59;--deep:#0b2e27;--soft:#bcd6c8}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+p{margin:0}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--g);color:#fff}
+.top h1{font-size:clamp(32px,5vw,52px);max-width:17em}
+.lede{margin-top:14px;font-size:17px;max-width:66ch;color:#d9eadf}
+.scroll{overflow-x:auto}
+.mapbox{margin-top:clamp(20px,3vw,36px)}
+#net{display:block;width:100%;min-width:900px;height:auto}
+#net .ln{fill:none;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+#net .main{stroke:var(--lime)}
+#net .gdpr{stroke:var(--coral)}
+#net .later{stroke:var(--lime);stroke-dasharray:2 13;opacity:.8}
+#net text{paint-order:stroke;stroke:var(--g);stroke-width:5px}
+#net .nm{font:600 14px "Inter Tight",Inter,sans-serif;fill:#fff}
+#net .hr{font:12px Inter,sans-serif;fill:var(--soft)}
+#net .num{font:700 14px "Inter Tight",Inter,sans-serif;stroke:none}
+#net .tg rect{fill:var(--lime)}
+#net .tg text{font:600 12px Inter,sans-serif;fill:var(--deep);stroke:none}
+#net .pin rect,#net .pin path{fill:var(--coral)}
+#net .pin text{font:600 12px Inter,sans-serif;fill:#2a0d07;stroke:none}
+#net .gl{font:600 12px Inter,sans-serif;fill:#ffd5cd}
+.sn{cursor:pointer;outline:none}
+.sn .c{stroke-width:4}
+.sn.proc .c{fill:#fff;stroke:var(--lime);stroke-width:6}
+.sn.proc .num{fill:var(--deep)}
+.sn.adel .c{fill:var(--g);stroke:var(--lime);stroke-dasharray:5 4}
+.sn.adel .num{fill:#fff}
+.sn.pend .c{fill:var(--g);stroke:rgba(255,255,255,.5)}
+.sn.pend .num{fill:#fff}
+.sn.hecho .c{fill:var(--lime);stroke:var(--lime);stroke-width:6}
+.sn.hecho .num{fill:var(--deep)}
+.sn .ring{fill:none;stroke:#fff;stroke-width:2;opacity:0}
+.sn.sel .ring{opacity:1}
+.sn:focus-visible .ring{opacity:1;stroke:var(--coral);stroke-width:3}
+.sn:hover .c{filter:brightness(1.15)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-size:14px;color:var(--soft)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.k{width:18px;height:18px;border-radius:50%;display:inline-block}
+.k.proc{background:#fff;border:4px solid var(--lime)}
+.k.adel{border:3px dashed var(--lime)}
+.k.pend{border:3px solid rgba(255,255,255,.5)}
+.k.hecho{background:var(--lime);border:4px solid var(--lime)}
+.kl{width:28px;height:6px;border-radius:3px;display:inline-block}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));margin-top:28px;border-top:1px solid rgba(255,255,255,.25)}
+.figs div{padding:16px 16px 4px 0}
+.figs b{display:block;font:700 clamp(28px,3.4vw,40px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.figs span{font-size:14px;color:var(--soft)}
+.panel{margin-top:28px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:clamp(18px,2.5vw,28px);display:grid;gap:24px}
+.ph{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.ph h2{font-size:clamp(24px,3vw,32px)}
+.nav{display:flex;gap:8px}
+.nav button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid rgba(255,255,255,.32);background:transparent;color:#fff;cursor:pointer}
+.nav button:hover{border-color:var(--lime)}
+button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;margin-right:8px;vertical-align:middle}
+.chip.proc{background:var(--lime);color:var(--deep)}
+.chip.adel{border:1px dashed var(--lime);color:var(--lime)}
+.chip.pend{border:1px solid rgba(255,255,255,.45);color:#fff}
+.chip.hecho{background:#fff;color:var(--deep)}
+.meta{color:var(--soft);font-size:15px}
+.pb{display:grid;gap:24px}
+.pb h3{font-size:18px;margin-bottom:8px}
+.pb p{color:#e4f0e8;max-width:62ch}
+.pb dl{margin:0;display:grid;gap:12px}
+.pb dt{font-weight:600;color:var(--soft);font-size:14px}
+.pb dd{margin:2px 0 0;max-width:62ch}
+.steps{list-style:none;margin:0;padding:0;border-top:1px solid rgba(255,255,255,.18)}
+.steps li{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:4px 16px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.18)}
+.steps .h{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--soft)}
+.steps small{grid-column:1/-1;font-size:14px;color:var(--lime)}
+.note{background:var(--lime);color:var(--deep);padding:10px 14px;border-radius:8px;font-size:15px;max-width:62ch}
+.sec{border-top:1px solid var(--rule)}
+.sec h2{font-size:clamp(26px,3.2vw,36px);max-width:22em}
+.sec .lead{margin-top:10px;max-width:70ch;color:var(--mut)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px;margin-top:20px}
+.seg button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.bars{margin-top:22px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 9em;gap:6px 18px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+.row b{font-family:"Inter Tight",Inter,sans-serif;font-size:17px;display:block}
+.row .e{font-size:13px;color:var(--mut)}
+.tr{position:relative;height:22px;background:var(--card);border-radius:4px}
+.tr i{position:absolute;top:0;bottom:0;border-radius:4px}
+.tr .r{background:var(--acc)}
+.tr .x{background:repeating-linear-gradient(135deg,var(--acc2) 0 4px,transparent 4px 8px)}
+.v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.v small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.axis{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 9em;gap:18px;font-size:13px;color:var(--mut);margin-top:6px}
+.ticks{position:relative;height:18px}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}
+.ticks span:last-child{transform:translateX(-100%)}
+.keyrow{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;font-size:14px;color:var(--mut)}
+.keyrow span{display:inline-flex;align-items:center;gap:8px}
+.keyrow i{width:24px;height:12px;border-radius:3px;display:inline-block}
+table{border-collapse:collapse;width:100%;margin-top:22px;font-size:15px}
+th,td{text-align:left;padding:12px 14px 12px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:14px}
+td:first-child{font-weight:600}
+.next{margin-top:22px;padding:16px 18px;border-left:6px solid var(--coral);background:var(--card);max-width:72ch}
+.foot{font-size:14px;color:var(--mut);max-width:84ch}
+@media(min-width:900px){.pb{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px}}
+@media(max-width:600px){
+.row{grid-template-columns:minmax(0,1fr) max-content;grid-template-areas:"l v" "t t"}
+.row>div:first-child{grid-area:l}.row .tr{grid-area:t}.row .v{grid-area:v}
+.axis{grid-template-columns:minmax(0,1fr)}.axis>span{display:none}
+table{font-size:14px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}
+.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
+.stack td::before{content:attr(data-l);color:var(--mut);text-align:left;font-weight:400}
+}
+</style>
+</head>
+<body>
+<header class="top band">
+<div class="wrap">
+<h1>Telfrap ha cerrado la Etapa 0: el piloto queda a 48–76 h de trabajo</h1>
+<p class="lede">Doce etapas, de las decisiones a WhatsApp. La 0 se cerró el 5 de diciembre de 2026, y las etapas 2, 3 y 4 tienen trabajo adelantado. Toca una estación para ver sus pasos, su hito y sus pruebas.</p>
+<div class="mapbox">
+<div class="scroll">
+<svg id="net" viewBox="0 0 1130 415" role="img" aria-label="Mapa de etapas: la línea principal va de la Etapa 0 a la 5, se divide en la 6 y la 7, se une en el piloto (Etapa 9) y llega a producción (Etapa 10). La línea RGPD sale tras la Etapa 0, pasa por la Etapa 8 y se une antes de producción. WhatsApp (Etapa 11) es una entrega posterior.">
+<path class="ln gdpr" d="M60 170H106V350H920V170"/>
+<path class="ln main" d="M60 170H580"/>
+<path class="ln main" d="M580 170H630L690 70H750L810 170"/>
+<path class="ln main" d="M580 170H630L690 270H750L810 170"/>
+<path class="ln main" d="M810 170H980"/>
+<path class="ln later" d="M980 170H1080"/>
+<text class="gl" x="128" y="338">Línea RGPD: obligatoria antes de usar datos reales</text>
+<g id="tags"></g>
+<g id="stations"></g>
+</svg>
+</div>
+<div class="legend">
+<span><i class="k hecho"></i>Cerrada</span>
+<span><i class="k proc"></i>En curso</span>
+<span><i class="k adel"></i>Con adelantos</span>
+<span><i class="k pend"></i>Pendiente</span>
+<span><i class="kl" style="background:var(--lime)"></i>Línea principal</span>
+<span><i class="kl" style="background:var(--coral)"></i>Línea RGPD</span>
+<span><i class="kl" style="background:repeating-linear-gradient(90deg,var(--lime) 0 4px,transparent 4px 12px)"></i>Entrega posterior</span>
+</div>
+</div>
+<div class="figs">
+<div><b>1 de 12</b><span>etapas cerradas</span></div>
+<div><b>9–15 h</b><span>quedan hasta el bot conectado (etapas 1–2)</span></div>
+<div><b>48–76 h</b><span>quedan hasta el piloto con datos ficticios</span></div>
+<div><b>65–104 h</b><span>quedan hasta producción con datos reales</span></div>
+</div>
+<section class="panel" aria-live="polite">
+<div class="ph">
+<div>
+<p class="meta" id="pm"></p>
+<h2 id="pt"></h2>
+</div>
+<div class="nav"><button type="button" id="prev">Anterior</button><button type="button" id="next">Siguiente</button></div>
+</div>
+<div class="pb" id="pb"></div>
+</section>
+</div>
+</header>
+
+<section class="sec band">
+<div class="wrap">
+<h2>El bot conectado llega tras 13–21 h; producción, tras 69–110 h</h2>
+<p class="lead">Horas acumuladas desde cero por entrega, según el plan. La parte rayada es la reserva del 20 % para imprevistos, que solo se suma al comprometer una fecha.</p>
+<div class="seg" role="group" aria-label="Unidad">
+<button type="button" data-d="0" aria-pressed="true">Horas</button>
+<button type="button" data-d="10" aria-pressed="false">Semanas a 10 h</button>
+<button type="button" data-d="20" aria-pressed="false">Semanas a 20 h</button>
+<button type="button" data-d="40" aria-pressed="false">Semanas a 40 h</button>
+</div>
+<div class="bars" id="bars"></div>
+<div class="axis"><span></span><div class="ticks" id="ticks"></div><span></span></div>
+<div class="keyrow"><span><i style="background:var(--acc)"></i>Estimación del plan</span><span><i style="background:repeating-linear-gradient(135deg,var(--acc2) 0 4px,transparent 4px 8px)"></i>Reserva del 20 %</span></div>
+<p class="lead">A esto se suman la semana de uso del piloto (paso 9.5) y las esperas externas: la revisión del asesor de protección de datos y, para WhatsApp, la verificación de Meta.</p>
+</div>
+</section>
+
+<section class="sec band">
+<div class="wrap">
+<h2>La Etapa 0 está cerrada; lo siguiente es el entorno de desarrollo</h2>
+<p class="lead">La Etapa 0 se cerró el 5 de diciembre de 2026, con la prueba de viabilidad superada: Frappe, transcripción y extracción con OpenAI, y el bot. El taller se simuló sin los socios y su acta está aprobada: estados, campos, catálogos, borrado (también los socios), resumen de lunes a viernes con aviso a los 14 días sin actividad y 30 frases de ejemplo. Los socios no participan en el desarrollo ni en el piloto: ven el proyecto terminado en una presentación con datos ficticios (paso 9.6), antes de cargar datos reales. Las cuentas de los proveedores están a nombre del desarrollador, que es también el responsable interno de protección de datos.</p>
+<div class="next"><b>Siguiente paso:</b> la Etapa 1, el entorno de desarrollo, que es requisito de la Etapa 2. El bot de desarrollo (paso 2.1) ya está listo.</div>
+<table class="stack">
+<thead><tr><th>Qué falta</th><th>Quién</th><th>Qué desbloquea</th></tr></thead>
+<tbody>
+<tr><td data-l="Qué falta">Confirmar OpenAI y fijar los plazos de conservación de los datos de clientes</td><td data-l="Quién">Desarrollador</td><td data-l="Desbloquea">Etapa 8</td></tr>
+<tr><td data-l="Qué falta">Asesor externo de protección de datos (aplazado)</td><td data-l="Quién">Empresa</td><td data-l="Desbloquea">H8, antes de los datos reales</td></tr>
+<tr><td data-l="Qué falta">Conformidad con el proyecto terminado</td><td data-l="Quién">Socios</td><td data-l="Desbloquea">Presentación (paso 9.6) y H9</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<footer class="sec band">
+<div class="wrap">
+<p class="foot">Fuente: <code>PLAN_DESARROLLO_FRAPPE_CRM.md</code> v2.4 (§11, §12 y §17.2), <code>ETAPAS_DESARROLLO.md</code>, <code>docs/taller-socios.md</code> y <code>docs/viabilidad.md</code>, a 5 de diciembre de 2026. Las horas son estimaciones del plan para un desarrollador. Cómo funcionará el asistente: <a href="https://claude.ai/artifact/DvQHJeFyxF71aFjFYwfTa1">Flujo del asistente</a>.</p>
+</div>
+</footer>
+
+<script>
+{
+const S=[
+{n:0,nm:'Decisiones',t:'Descubrimiento y decisiones',h:'4–6 h',x:60,y:170,lp:'b',st:'hecho',
+o:'Cerrar las decisiones que condicionan todo lo demás antes de escribir código.',q:'Acceso al servidor. Los socios no participan: el taller se simula.',
+s:[['0.1 Taller (simulado, sin los socios)','1,5–2 h','Hecho el 5 de diciembre: acta aprobada en docs/taller-socios.md.'],['0.2 Comprobaciones de viabilidad','1,5–2,5 h','Hecho: Frappe por API, transcripción y extracción con OpenAI, y bot de prueba (docs/viabilidad.md).'],['0.3 Registro de decisiones y criterios','1–1,5 h','Hecho: nueve fichas y criterios del piloto fijados (§13).']],
+a:'Los socios no participan en el desarrollo: el desarrollador aprobó el acta en su nombre y ellos la validan en la presentación de la entrega (paso 9.6). Etapa cerrada el 5 de diciembre de 2026.',
+m:'H0, decisiones cerradas, alcanzado el 5 de diciembre de 2026: acta del taller aprobada, cuenta de OpenAI con límite de gasto, servidor accesible y riesgos anotados.',p:'Ninguna'},
+{n:1,nm:'Entorno local',t:'Entorno de desarrollo en red local',h:'5–8 h',x:164,y:170,lp:'b',st:'pend',
+o:'Un entorno reproducible con Frappe CRM, PostgreSQL y el esqueleto del servicio, accesible desde la red privada.',q:'Acceso al servidor; no hace falta dominio.',
+s:[['1.1 Preparar el servidor','0,5 h'],['1.2 Repositorio, Makefile y CI','0,5–1 h'],['1.3 Frappe CRM en Docker Compose','2–3 h'],['1.4 PostgreSQL y esqueleto del servicio','1–2 h'],['1.5 Acceso en la red local','0,5 h'],['1.6 Copia de seguridad básica','0,5–1 h']],
+m:'H1, entorno operativo: todo se levanta siguiendo el README, el CRM abre desde otro equipo de la red, /health responde y un reinicio no pierde datos.',p:'Ninguna'},
+{n:2,nm:'Telegram base',t:'Telegram base',h:'4–7 h',x:268,y:170,lp:'b',st:'adel',
+o:'El bot recibe mensajes, reconoce a los socios y responde, sin leer ni escribir clientes.',q:'H1.',
+s:[['2.1 Bot de desarrollo','0,5 h','Hecho: creado, token en .env y sin acceso a grupos.'],['2.2 Recepción por polling','1–2 h'],['2.3 Identidad y alta por enlace','1–2 h'],['2.4 Menú y botones de prueba','0,5–1 h'],['2.5 Pruebas automáticas','1–1,5 h']],
+a:'Adelantado: el paso 2.1 está hecho, y el bot recibió texto y voz por polling en la prueba de viabilidad.',
+m:'H2, bot conectado: un socio se da de alta con el enlace, el bot responde a los botones, un desconocido no obtiene datos y un reinicio no reprocesa mensajes.',p:'T01; parte de T08 y T24'},
+{n:3,nm:'Frappe CRM',t:'Configuración de Frappe CRM',h:'6–9 h',x:372,y:170,lp:'b',st:'adel',
+o:'Un CRM usable desde el navegador con estados, campos, historial de cambios y configuración reproducible por script.',q:'H2, y los estados, campos y catálogos del acta del taller (aprobada).',
+s:[['3.1 Usuarios y permisos','1–1,5 h'],['3.2 Estados y pipeline','1–1,5 h'],['3.3 Campos y catálogo de proyectos','1,5–2 h'],['3.4 Historial de cambios','0,5 h'],['3.5 Vistas guardadas','0,5–1 h'],['3.6 Configuración como código','1–1,5 h'],['3.7 Datos ficticios y prueba manual','0,5–1 h']],
+a:'Adelantado: permisos, estados de pérdida, fecha de cierre y conversión comprobados en docs/api-frappe.md. Falta comprobar el permiso de borrado para los socios que decidió el taller, sin darles System Manager.',
+m:'H3, CRM operativo vía web: cada socio entra con su usuario y segundo factor, ve todos los clientes, mueve estados y el historial atribuye cada cambio.',p:'T05'},
+{n:4,nm:'API Frappe',t:'Conexión del servicio con Frappe',h:'5–8 h',x:476,y:170,lp:'b',st:'adel',
+o:'Un módulo probado que lee y escribe en el CRM actuando como el socio que hace la petición.',q:'H3.',
+s:[['4.1 Credenciales por socio','1–1,5 h'],['4.2 Lecturas','1,5–2 h'],['4.3 Escrituras con control de versión','1,5–3 h'],['4.4 Pruebas de integración','1–1,5 h']],
+a:'Adelantado: autenticación por clave de usuario, alta y edición de leads e historial atribuido al socio. Faltan notas, tareas, oportunidades, conversión y control de modified.',
+m:'H4, lectura y escritura controladas: todas las acciones del bot funcionan por API con la clave de cada socio.',p:'T04, T11, T14'},
+{n:5,nm:'Confirmaciones',t:'Comandos del bot y motor de confirmaciones',h:'6–9 h',x:580,y:170,lp:'b',st:'pend',
+o:'El bot consulta y aplica cambios en el CRM solo tras una confirmación, sin duplicados.',q:'H2 y H4.',
+s:[['5.1 Modo webhook','0,5–1 h'],['5.2 Comandos','2–3 h'],['5.3 Motor de propuestas','2–3 h'],['5.4 Errores y auditoría técnica','0,5–1 h'],['5.5 Pruebas','1 h']],
+m:'H5, bot por comandos: un socio busca un cliente, añade una nota y crea una tarea con confirmación.',p:'T02, T03, T08, T09, T10, T11, T12, T15, T17, T21'},
+{n:6,nm:'IA y voz',t:'IA: lenguaje natural y notas de voz',h:'10–16 h',x:720,y:70,lp:'a',st:'pend',
+o:'Que el socio hable o escriba con naturalidad y el bot lo convierta en una propuesta correcta, o pregunte lo que falte.',q:'H5 y el proyecto de OpenAI. En paralelo a la Etapa 7.',
+s:[['6.1 Adaptador de proveedor','1–1,5 h'],['6.2 Notas de voz','1,5–2 h'],['6.3 Esquema de intenciones y prompt','2–3 h'],['6.4 Resolución contra el CRM','2–3,5 h'],['6.5 Conjunto de evaluación','2–3 h'],['6.6 Robustez y seguridad','1,5–3 h']],
+a:'Las 30 frases de evaluación ya están en el acta del taller; las 10 de voz las graba el desarrollador. La prueba de viabilidad ya validó la transcripción y la extracción estructurada.',
+m:'H6, asistente conversacional: al menos el 90 % de 30 instrucciones de prueba bien interpretadas, sin ninguna escritura incorrecta.',p:'T03, T06, T07, T13, T18, T23'},
+{n:7,nm:'Resumen 8:00',t:'Resumen diario de las 8:00 y recordatorios',h:'3–5 h',x:720,y:270,lp:'b',st:'pend',
+o:'Cada socio recibe a las 8:00, hora de Madrid, lo que tiene pendiente.',q:'H5. En paralelo a la Etapa 6.',
+s:[['7.1 Contenido','1–1,5 h'],['7.2 Planificación','1–1,5 h'],['7.3 Entrega y pruebas','1–2 h']],
+a:'Decidido en el taller: de lunes a viernes, con aviso de los clientes sin actividad a los 14 días.',
+m:'H7, asistente proactivo: tres días seguidos de resúmenes correctos en desarrollo.',p:'T16'},
+{n:8,nm:'RGPD',t:'Protección de datos (RGPD)',h:'8–14 h',x:515,y:350,lp:'b',st:'pend',
+o:'La documentación y las medidas mínimas para tratar datos reales de inversores conforme al RGPD y la LOPDGDD.',q:'H0 y un responsable interno de protección de datos, que es el desarrollador. Avanza en paralelo desde el final de la Etapa 0.',
+s:[['8.1 Mapa de datos','1–1,5 h'],['8.2 Registro de actividades','1–2 h'],['8.3 Base jurídica','1–2 h'],['8.4 Información a los interesados','1–2 h'],['8.5 Proveedores y transferencias','1,5–2,5 h'],['8.6 Conservación, derechos y brechas','1,5–2,5 h'],['8.7 Evaluación de impacto y seguridad','1–1,5 h']],
+a:'Bloquea el uso de datos reales, tanto en el CRM web como en el bot. El asesor externo está aplazado, pero su revisión es requisito de H8 y no está incluida en las horas.',
+m:'H8, listo para datos reales: documentos revisados por el asesor y aprobados, contratos de encargado firmados.',p:'T22'},
+{n:9,nm:'Piloto',t:'Pruebas y piloto con datos ficticios',h:'9–14 h',x:860,y:170,lp:'b',st:'pend',
+o:'Comprobar en ensayo que todo funciona, con un uso simulado por el desarrollador, y presentar el proyecto terminado a los socios antes de los datos reales.',q:'H6, H7 y la cuenta de Railway (a nombre del desarrollador). Más una semana de uso simulado.',
+s:[['9.1 Entorno de ensayo en Railway','3–5 h'],['9.2 Matriz de pruebas completa','2–3 h'],['9.3 Revisión de seguridad','1–1,5 h'],['9.4 Guía de uso','1–1,5 h'],['9.5 Semana de uso simulada','1–2 h'],['9.6 Presentación a los socios y aceptación','1 h']],
+a:'Los socios no participan en el piloto: ven el proyecto terminado en la presentación (paso 9.6), con datos ficticios, y los cambios que pidan se aplican por script antes de los datos reales.',
+m:'H9, piloto aceptado: se cumplen los criterios de §13 con tres usuarios de prueba y los socios han visto el proyecto en la presentación. No autoriza datos reales.',p:'T01–T24; T19 aquí'},
+{n:10,nm:'Producción',t:'Paso a producción',h:'9–14 h',x:980,y:170,lp:'b',st:'pend',
+o:'Un entorno de producción separado del ensayo, con copias restaurables, monitorización y datos reales.',q:'H8 y H9.',
+s:[['10.1 Entorno de producción en Railway','1–2 h'],['10.2 Secretos y accesos','1–1,5 h'],['10.3 Copias y restauración probada','2–3 h'],['10.4 Monitorización y alertas','1,5–2,5 h'],['10.5 Actualizaciones y reversión','1–2 h'],['10.6 Puesta en marcha','2,5–3 h']],
+m:'H10, producción aceptada: infraestructura, protección de datos, seguridad y restauración verificadas, y los tres socios dados de alta.',p:'T19, T20, T24'},
+{n:11,nm:'WhatsApp',t:'Adaptador de WhatsApp',h:'10–18 h',x:1080,y:170,lp:'b',st:'pend',
+o:'Que los socios usen WhatsApp con la misma lógica, sin duplicar registros ni tareas.',q:'H10 y una cuenta empresarial de Meta; la titularidad se revisa al empezar, porque Meta verifica el negocio. Entrega posterior.',
+s:[['11.1 Alta técnica en Meta','2–4 h'],['11.2 Adaptador','3–5 h'],['11.3 Botones y plantillas','2–4 h'],['11.4 Identidades y regresión','2–3 h'],['11.5 Transición','1–2 h']],
+m:'H11, segundo canal: los flujos esenciales funcionan por WhatsApp sin duplicar la lógica ni los registros.',p:'Repetir la matriz de pruebas'}
+];
+const LBL={hecho:'Cerrada',proc:'En curso',adel:'Con adelantos',pend:'Pendiente'};
+const TAGS=[[268,'Bot conectado',108],[372,'CRM web',66],[860,'MVP',40],[980,'Datos reales',100]];
+const g=document.getElementById('stations');
+document.getElementById('tags').innerHTML=TAGS.map(([x,t,w])=>`<g class="tg"><rect x="${x-w/2}" y="112" width="${w}" height="22" rx="11"/><text x="${x}" y="127" text-anchor="middle">${t}</text></g>`).join('')+
+`<g class="pin"><rect x="119" y="104" width="90" height="24" rx="12"/><path d="M157 128h14l-7 9z"/><text x="164" y="120" text-anchor="middle">Siguiente</text></g>`;
+g.innerHTML=S.map((s,i)=>{
+const ny=s.lp==='a'?s.y-46:s.y+38,hy=s.lp==='a'?s.y-30:s.y+54;
+return `<g class="sn ${s.st}" data-i="${i}" tabindex="0" role="button" aria-label="Etapa ${s.n}: ${s.t}, ${LBL[s.st].toLowerCase()}"><circle class="ring" cx="${s.x}" cy="${s.y}" r="26"/><circle class="c" cx="${s.x}" cy="${s.y}" r="17"/><text class="num" x="${s.x}" y="${s.y+5}" text-anchor="middle">${s.n}</text><text class="nm" x="${s.x}" y="${ny}" text-anchor="middle">${s.nm}</text><text class="hr" x="${s.x}" y="${hy}" text-anchor="middle">${s.h}</text></g>`}).join('');
+let cur=0;
+function show(i){
+cur=(i+S.length)%S.length;const s=S[cur];
+g.querySelectorAll('.sn').forEach(n=>n.classList.toggle('sel',+n.dataset.i===cur));
+document.getElementById('pm').innerHTML=`<span class="chip ${s.st}">${LBL[s.st]}</span>Etapa ${s.n} · ${s.h}`;
+document.getElementById('pt').textContent=s.t;
+document.getElementById('pb').innerHTML=`<div><h3>Objetivo</h3><p>${s.o}</p><dl style="margin-top:16px"><div><dt>Requisitos</dt><dd>${s.q}</dd></div><div><dt>Hito</dt><dd>${s.m}</dd></div><div><dt>Pruebas del plan</dt><dd>${s.p}</dd></div></dl>${s.a?`<p class="note" style="margin-top:16px">${s.a}</p>`:''}</div><div><h3>Pasos</h3><ol class="steps">${s.s.map(p=>`<li><span>${p[0]}</span><span class="h">${p[1]}</span>${p[2]?`<small>${p[2]}</small>`:''}</li>`).join('')}</ol></div>`;
+}
+g.addEventListener('click',e=>{const n=e.target.closest('.sn');if(n)show(+n.dataset.i)});
+g.addEventListener('keydown',e=>{const n=e.target.closest('.sn');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show(+n.dataset.i)}});
+document.getElementById('prev').addEventListener('click',()=>show(cur-1));
+document.getElementById('next').addEventListener('click',()=>show(cur+1));
+show(0);
+
+const D=[
+{n:'Bot conectado',e:'Etapas 0–2',a:13,b:21,ra:16,rb:25},
+{n:'CRM web usable',e:'Etapas 0–3, datos ficticios',a:19,b:30,ra:23,rb:36},
+{n:'Piloto (MVP)',e:'Etapas 0–7 y 9, datos ficticios',a:52,b:82,ra:62,rb:98},
+{n:'Producción',e:'Etapas 0–10, datos reales',a:69,b:110,ra:83,rb:132},
+{n:'Con WhatsApp',e:'Etapas 0–11',a:79,b:128,ra:95,rb:154}
+];
+const fmt=v=>String(Math.round(v*10)/10).replace('.',',');
+function bars(d){
+const k=d||1,u=d?'sem':'h',max=160/k,pc=v=>(v/k/max*100).toFixed(2)+'%';
+document.getElementById('bars').innerHTML=D.map(r=>`<div class="row"><div><b>${r.n}</b><span class="e">${r.e}</span></div><div class="tr"><i class="r" style="left:${pc(r.a)};width:calc(${pc(r.b)} - ${pc(r.a)})"></i><i class="x" style="left:${pc(r.b)};width:calc(${pc(r.rb)} - ${pc(r.b)})"></i></div><div class="v">${fmt(r.a/k)}–${fmt(r.b/k)} ${u}<small>con reserva ${fmt(r.ra/k)}–${fmt(r.rb/k)}</small></div></div>`).join('');
+document.getElementById('ticks').innerHTML=[0,1,2,3,4].map(j=>`<span style="left:${j*25}%">${fmt(max*j/4)} ${u}</span>`).join('');
+document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.d===d)));
+}
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)bars(+b.dataset.d)});
+bars(0);
+}
+</script>
+</body>
+</html>

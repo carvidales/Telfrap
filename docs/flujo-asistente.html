@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flujo del asistente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for three partners and one developer, calm and exact
+   IDEA the strip map printed inside a metro car: one line, stations in order, transfers and exits marked
+   PICTURE the message's line from Telegram to Frappe, with a token that travels the chosen case
+   COLOUR deep transit green ground, white, lime-white for the active route, coral for exits; white below
+   TYPE Inter Tight 700 + Inter
+   LAYOUT laptop: title across, line map left, sticky case panel right; phone: title, cases and result, then the map */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1613);--ink:light-dark(#0e1b17,#e4ece8);--mut:light-dark(#52615c,#9db0a8);--rule:light-dark(#d3ddd8,#2c3d37);--card:light-dark(#f3f7f5,#14211d);--acc:light-dark(#00463c,#7fd9b9);--warn:light-dark(#b93a26,#ff8a78);--g:light-dark(#00463c,#00332b);--lime:#e6f5c8;--coral:#ff6f59;--deep:#0b2e27}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+p{margin:0}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--g);color:#fff}
+.top h1{font-size:clamp(32px,5vw,52px);font-weight:700;max-width:16em}
+.lede{margin-top:14px;font-size:17px;max-width:62ch;color:#d9eadf}
+.first{margin-top:clamp(24px,3vw,40px);display:grid;gap:28px}
+.panel{background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:20px}
+.panel h2{font-size:20px;margin-bottom:12px}
+.cases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cases button{font:600 15px/1.25 Inter,system-ui,sans-serif;min-height:44px;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.32);background:transparent;color:#fff;cursor:pointer}
+.cases button:hover{border-color:var(--lime)}
+.cases button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:var(--deep)}
+button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.res{margin-top:20px;padding-top:18px;border-top:1px solid rgba(255,255,255,.18)}
+.res h3{font-size:24px;margin-bottom:8px}
+.res p{font-size:17px;margin-bottom:14px}
+.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0;font-size:15px}
+.facts dt{color:#bcd6c8}
+.facts dd{margin:0;font-weight:600}
+.hint{margin-top:16px;font-size:13px;color:#bcd6c8}
+.mapw{position:relative}
+.map{list-style:none;margin:0;padding:0}
+.st{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);padding-bottom:26px}
+.st::before{content:"";position:absolute;left:21px;top:12px;bottom:-12px;width:6px;border-radius:3px;background:rgba(255,255,255,.16)}
+.st:last-child::before{display:none}
+.st.seg::before{background:var(--lime)}
+.dot{width:24px;height:24px;margin-left:12px;border-radius:50%;background:var(--g);border:5px solid rgba(255,255,255,.3);position:relative;z-index:1;transition:transform .2s}
+.st.on .dot{background:#fff;border-color:var(--lime)}
+.st.pass .dot{transform:scale(.55)}
+.st h3{font-size:20px;line-height:24px;margin-bottom:4px}
+.st p{font-size:15px;max-width:62ch;color:#d9eadf}
+.st.dim .body{opacity:.42}
+.st code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(255,255,255,.12);padding:1px 5px;border-radius:4px}
+.note{margin-top:10px;background:var(--lime);color:var(--deep);padding:10px 14px;border-radius:8px;font-size:15px;max-width:62ch}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{font-size:13px;line-height:1.3;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.3)}
+.tag b{font-weight:600}
+.out{border-color:var(--coral);color:#ffd5cd}
+.out.hit{background:var(--coral);color:#2a0d07}
+.tok{position:absolute;left:9px;top:0;width:30px;height:30px;border-radius:50%;background:var(--lime);border:5px solid var(--deep);box-shadow:0 0 0 3px var(--lime);z-index:2;pointer-events:none}
+.sec{border-top:1px solid var(--rule)}
+.sec h2{font-size:clamp(26px,3.2vw,36px);max-width:22em}
+.sec .lead{margin-top:10px;max-width:70ch;color:var(--mut)}
+figure{margin:22px 0 0}
+.scroll{overflow-x:auto}
+.dia{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+.dia rect{fill:var(--card);stroke:var(--rule);stroke-width:1.5}
+.dia rect.ok{stroke:var(--acc);stroke-width:2.5}
+.dia rect.bad{stroke:var(--warn);stroke-width:2.5}
+.dia rect.mute{stroke-dasharray:6 4}
+.dia .t{font:600 15px "Inter Tight",Inter,sans-serif;fill:var(--ink)}
+.dia .s{font:12px Inter,sans-serif;fill:var(--mut)}
+.dia .m{font:13px Inter,sans-serif;fill:var(--ink)}
+.dia .l{font:12px Inter,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.dia .kl{font:600 12px Inter,sans-serif;fill:var(--acc);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.dia .ln{stroke:currentColor;stroke-width:1.5;fill:none}
+.dia .k{stroke:var(--acc);stroke-width:3;fill:none}
+.dia .kf{fill:var(--acc)}
+figcaption{margin-top:10px;font-size:15px;color:var(--mut);max-width:72ch}
+.two{display:grid;gap:32px;margin-top:24px}
+.two h3{font-size:22px}
+.mini{list-style:none;margin:16px 0 0;padding:0}
+.mini li{position:relative;padding:0 0 18px 36px}
+.mini li::before{content:"";position:absolute;left:6px;top:5px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--acc);z-index:1}
+.mini li::after{content:"";position:absolute;left:12px;top:20px;bottom:-4px;width:4px;background:var(--acc);opacity:.3}
+.mini li:last-child::after{display:none}
+.mini b{display:block;font-family:"Inter Tight",Inter,sans-serif;font-size:17px}
+.mini span{color:var(--mut);font-size:15px}
+table{border-collapse:collapse;width:100%;margin-top:22px;font-size:15px}
+th,td{text-align:left;padding:12px 14px 12px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:14px}
+td:first-child{font-weight:600;font-family:"Inter Tight",Inter,sans-serif;font-size:17px;white-space:nowrap}
+.foot{font-size:14px;color:var(--mut);max-width:80ch}
+@media(min-width:900px){
+.first{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:56px;align-items:start}
+.panel{grid-column:2;grid-row:1;position:sticky;top:16px}
+.mapw{grid-column:1;grid-row:1}
+.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:56px}
+}
+@media(max-width:600px){
+.st h3{font-size:18px}
+table{font-size:14px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}
+.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
+.stack td::before{content:attr(data-l);color:var(--mut);text-align:left;font:400 14px Inter,sans-serif}
+}
+@media(prefers-reduced-motion:reduce){.dot{transition:none}}
+</style>
+</head>
+<body>
+<header class="top band">
+<div class="wrap">
+<h1>Nada llega al CRM sin que el socio confirme</h1>
+<p class="lede">Así recorrerá cada mensaje el asistente de Telegram, según el plan v2.4. Es el diseño previsto: todavía no hay código. Elige un caso y sigue la línea.</p>
+<div class="first">
+<aside class="panel" aria-label="Casos">
+<h2>Casos</h2>
+<div class="cases" id="cases"></div>
+<div class="res" aria-live="polite">
+<h3 id="rn"></h3>
+<p id="rt"></p>
+<dl class="facts">
+<dt>Escribe en el CRM</dt><dd id="rw"></dd>
+<dt>Recorrido</dt><dd id="rr"></dd>
+<dt>Pruebas del plan</dt><dd id="rp"></dd>
+</dl>
+</div>
+<p class="hint">Las estaciones atenuadas no se recorren en este caso. Las salidas en coral son los desvíos.</p>
+</aside>
+<div class="mapw" id="mapw">
+<ol class="map" id="map"></ol>
+<span class="tok" id="tok" aria-hidden="true"></span>
+</div>
+</div>
+</div>
+</header>
+
+<section class="sec band">
+<div class="wrap">
+<h2>Frappe guarda los clientes; el asistente solo propone y ejecuta</h2>
+<p class="lead">El servicio es el único que habla con la IA, con Frappe y con su propia base de datos. Los socios también pueden usar Frappe directamente desde el navegador.</p>
+<figure>
+<div class="scroll">
+<svg class="dia" viewBox="0 0 1000 340" role="img" aria-label="Los socios hablan con Telegram, que entrega los mensajes al servicio asistente; el servicio envía solo el mensaje a la IA, guarda propuestas y auditoría en PostgreSQL y lee y escribe en Frappe CRM con la clave del socio.">
+<defs>
+<marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+<marker id="k1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="kf" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<rect x="20" y="40" width="120" height="56" rx="10"/>
+<text class="t" x="80" y="73" text-anchor="middle">3 socios</text>
+<rect x="230" y="40" width="140" height="56" rx="10"/>
+<text class="t" x="300" y="65" text-anchor="middle">Telegram</text>
+<text class="s" x="300" y="84" text-anchor="middle">bot privado</text>
+<rect x="500" y="30" width="230" height="180" rx="10"/>
+<text class="t" x="615" y="58" text-anchor="middle">Servicio asistente</text>
+<text class="s" x="615" y="78" text-anchor="middle">FastAPI · aiogram</text>
+<text class="m" x="615" y="112" text-anchor="middle">recepción e identidad</text>
+<text class="m" x="615" y="134" text-anchor="middle">comandos e IA</text>
+<text class="m" x="615" y="156" text-anchor="middle">propuestas y ejecutor</text>
+<text class="m" x="615" y="178" text-anchor="middle">planificador de las 8:00</text>
+<rect x="850" y="40" width="140" height="56" rx="10"/>
+<text class="t" x="920" y="65" text-anchor="middle">Proveedor de IA</text>
+<text class="s" x="920" y="84" text-anchor="middle">OpenAI, con adaptador</text>
+<rect x="850" y="150" width="140" height="56" rx="10"/>
+<text class="t" x="920" y="175" text-anchor="middle">PostgreSQL</text>
+<text class="s" x="920" y="194" text-anchor="middle">estado técnico</text>
+<rect class="ok" x="500" y="260" width="230" height="64" rx="10"/>
+<text class="t" x="615" y="287" text-anchor="middle">Frappe CRM</text>
+<text class="s" x="615" y="307" text-anchor="middle">MariaDB · única fuente de clientes</text>
+<line class="ln" x1="140" y1="68" x2="227" y2="68" marker-end="url(#a1)"/>
+<text class="l" x="185" y="58" text-anchor="middle">texto o voz</text>
+<line class="ln" x1="373" y1="68" x2="497" y2="68" marker-start="url(#a1)" marker-end="url(#a1)"/>
+<text class="l" x="435" y="88" text-anchor="middle">polling (desarrollo)</text>
+<text class="l" x="435" y="103" text-anchor="middle">webhook (Railway)</text>
+<line class="ln" x1="730" y1="60" x2="847" y2="60" marker-end="url(#a1)"/>
+<text class="l" x="790" y="51" text-anchor="middle">solo el mensaje</text>
+<line class="ln" x1="850" y1="80" x2="733" y2="80" marker-end="url(#a1)"/>
+<text class="l" x="790" y="99" text-anchor="middle">acciones, sin IDs</text>
+<line class="ln" x1="730" y1="178" x2="847" y2="178" marker-end="url(#a1)"/>
+<text class="l" x="790" y="154" text-anchor="middle">propuestas</text>
+<text class="l" x="790" y="168" text-anchor="middle">y auditoría</text>
+<line class="k" x1="615" y1="211" x2="615" y2="255" marker-start="url(#k1)" marker-end="url(#k1)"/>
+<text class="kl" x="627" y="238">clave API del socio: lee y escribe</text>
+<path class="ln" d="M80 96V292H497" marker-end="url(#a1)"/>
+<text class="l" x="290" y="283" text-anchor="middle">navegador, también en el móvil</text>
+</svg>
+</div>
+<figcaption>Frappe guarda los clientes y su historial; PostgreSQL, solo el estado técnico del asistente. La IA recibe el mensaje del socio y nada más: ni fichas ni credenciales del CRM. Cada escritura usa la clave del socio que confirma, nunca una de administrador.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="sec band">
+<div class="wrap">
+<h2>Una propuesta se ejecuta una sola vez</h2>
+<p class="lead">Cada propuesta vive en PostgreSQL con un estado. Solo el paso de pendiente a en curso permite escribir en Frappe, y ese paso lo gana una única petición.</p>
+<figure>
+<div class="scroll">
+<svg class="dia" viewBox="0 0 1000 275" role="img" aria-label="Estados de una propuesta: pendiente pasa a en curso al confirmar; en curso termina completada, parcial o fallida; parcial y fallida pueden reintentarse; pendiente también puede quedar cancelada o caducada.">
+<defs>
+<marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+</defs>
+<rect x="40" y="66" width="150" height="52" rx="26"/>
+<text class="t" x="115" y="89" text-anchor="middle">Pendiente</text>
+<text class="s" x="115" y="107" text-anchor="middle">pending</text>
+<rect x="380" y="66" width="150" height="52" rx="26"/>
+<text class="t" x="455" y="89" text-anchor="middle">En curso</text>
+<text class="s" x="455" y="107" text-anchor="middle">processing</text>
+<rect class="ok" x="780" y="6" width="150" height="52" rx="26"/>
+<text class="t" x="855" y="29" text-anchor="middle">Completada</text>
+<text class="s" x="855" y="47" text-anchor="middle">completed</text>
+<rect class="bad" x="780" y="66" width="150" height="52" rx="26"/>
+<text class="t" x="855" y="89" text-anchor="middle">Parcial</text>
+<text class="s" x="855" y="107" text-anchor="middle">partial</text>
+<rect class="bad" x="780" y="126" width="150" height="52" rx="26"/>
+<text class="t" x="855" y="149" text-anchor="middle">Fallida</text>
+<text class="s" x="855" y="167" text-anchor="middle">failed</text>
+<rect class="mute" x="20" y="196" width="150" height="52" rx="26"/>
+<text class="t" x="95" y="219" text-anchor="middle">Cancelada</text>
+<text class="s" x="95" y="237" text-anchor="middle">cancelled</text>
+<rect class="mute" x="200" y="196" width="150" height="52" rx="26"/>
+<text class="t" x="275" y="219" text-anchor="middle">Caducada</text>
+<text class="s" x="275" y="237" text-anchor="middle">expired</text>
+<line class="k" x1="190" y1="92" x2="374" y2="92"/>
+<path class="kf" d="M378 92l-10-6v12z"/>
+<text class="kl" x="284" y="82" text-anchor="middle">Confirmar</text>
+<text class="l" x="284" y="112" text-anchor="middle">paso atómico</text>
+<path class="ln" d="M530 92H777" marker-end="url(#a2)"/>
+<path class="ln" d="M650 92V32H777" marker-end="url(#a2)"/>
+<path class="ln" d="M650 92V152H777" marker-end="url(#a2)"/>
+<text class="l" x="714" y="24" text-anchor="middle">todo bien</text>
+<text class="l" x="714" y="84" text-anchor="middle">alguna acción falla</text>
+<text class="l" x="714" y="144" text-anchor="middle">todas fallan</text>
+<path class="ln" d="M930 92H962V258H455V121" marker-end="url(#a2)"/>
+<path class="ln" d="M930 152H962"/>
+<text class="l" x="707" y="250" text-anchor="middle">Reintentar: solo lo pendiente</text>
+<path class="ln" d="M95 118V193" marker-end="url(#a2)"/>
+<text class="l" x="103" y="160">Cancelar</text>
+<path class="ln" d="M170 118V150H275V193" marker-end="url(#a2)"/>
+<text class="l" x="283" y="178">15 min sin respuesta</text>
+</svg>
+</div>
+<figcaption>Confirmar ejecuta un único <code>UPDATE … WHERE status = 'pending'</code> con el autor y la caducidad: dos pulsaciones o dos confirmaciones simultáneas producen una sola ejecución. Si una acción falla, la propuesta queda parcial y el reintento solo hace lo que falta.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="sec band">
+<div class="wrap">
+<h2>El resumen de las 8:00 y el alta de socios siguen su propia línea</h2>
+<div class="two">
+<div>
+<h3>Resumen diario</h3>
+<ol class="mini">
+<li><b>8:00, hora de Madrid</b><span>De lunes a viernes por defecto. El planificador vive dentro del servicio, así el cambio de hora no mueve el envío.</span></li>
+<li><b>Lee en Frappe</b><span>Con la clave de cada socio: tareas vencidas, de hoy y de los próximos 3 días, y clientes suyos sin actividad en 14 días.</span></li>
+<li><b>Envía por Telegram</b><span>Un mensaje por socio y día, con enlaces a cada ficha. Una clave única por fecha y socio evita duplicados aunque el servicio se reinicie.</span></li>
+<li><b>Si no llega</b><span>Reintenta y avisa al desarrollador.</span></li>
+</ol>
+</div>
+<div>
+<h3>Alta de un socio</h3>
+<ol class="mini">
+<li><b>Enlace de invitación</b><span>El administrador genera un enlace de un solo uso que caduca a las 24 horas.</span></li>
+<li><b>Iniciar</b><span>El socio lo abre en su móvil y pulsa Iniciar.</span></li>
+<li><b>Vinculación</b><span>El servicio une su ID de Telegram con su usuario de Frappe y anula el código.</span></li>
+<li><b>Aviso</b><span>El administrador recibe la confirmación. Una baja corta el acceso al bot y al CRM de inmediato.</span></li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<section class="sec band">
+<div class="wrap">
+<h2>El recorrido es igual en los tres entornos; cambia cómo entra el mensaje</h2>
+<table class="stack">
+<thead><tr><th>Entorno</th><th>Dónde</th><th>Telegram</th><th>Datos</th><th>Se crea en</th></tr></thead>
+<tbody>
+<tr><td data-l="Entorno">Desarrollo</td><td data-l="Dónde">Servidor local, solo red privada, sin HTTPS</td><td data-l="Telegram">Polling</td><td data-l="Datos">Ficticios</td><td data-l="Se crea en">Etapa 1</td></tr>
+<tr><td data-l="Entorno">Ensayo</td><td data-l="Dónde">Railway, EU West</td><td data-l="Telegram">Webhook</td><td data-l="Datos">Ficticios</td><td data-l="Se crea en">Paso 9.1, para el piloto</td></tr>
+<tr><td data-l="Entorno">Producción</td><td data-l="Dónde">Railway, EU West, duplicado del ensayo</td><td data-l="Telegram">Webhook</td><td data-l="Datos">Reales, tras cerrar la Etapa 8 (RGPD)</td><td data-l="Se crea en">Paso 10.1</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<footer class="sec band">
+<div class="wrap">
+<p class="foot">Fuente: <code>PLAN_DESARROLLO_FRAPPE_CRM.md</code> v2.4, §5, §7, §11 y §13. Javier Martínez y el proyecto Madrid son ejemplos ficticios del plan. Los estados, los campos y el catálogo de proyectos esperan la aprobación de los socios.</p>
+</div>
+</footer>
+
+<script>
+{
+const ST=[
+{id:'msg',n:'Mensaje',d:'Texto, nota de voz, comando o botón, siempre en un chat privado con el bot.'},
+{id:'rec',n:'Recepción',d:'Por polling en desarrollo; por webhook con cabecera secreta en ensayo y producción. Un <code>update_id</code> repetido se descarta.',x:[['PostgreSQL','actualizaciones ya vistas']]},
+{id:'idn',n:'Identidad',d:'El socio se reconoce por su ID numérico de Telegram, nunca por el nombre visible.',x:[['PostgreSQL','socios']],o:[['unk','Si no es socio: respuesta sin datos']]},
+{id:'int',n:'Comando o IA',d:'Los comandos no usan IA. El texto libre y la voz se convierten en acciones con textos de búsqueda, nunca con IDs.',x:[['Proveedor de IA','solo el mensaje']],o:[['ia','Si la IA falla: ofrece los comandos']]},
+{id:'rsv',n:'Validar y resolver',d:'El código valida las acciones y busca clientes y proyectos. Si hay dos coincidencias, pregunta con botones; las fechas pasan a absolutas en hora de Madrid.',x:[['Frappe CRM','lee con la clave del socio']]},
+{id:'pro',n:'Propuesta',d:'Guarda los IDs resueltos y el <code>modified</code> de cada registro. Botones Confirmar, Corregir y Cancelar; caduca a los 15 minutos.',x:[['PostgreSQL','propuesta y caducidad']],o:[['can','Si se cancela o caduca: no se escribe']]},
+{id:'con',n:'Confirmar',d:'Paso atómico de pendiente a en curso: aunque llegue dos veces, se ejecuta una. Solo confirma quien la recibió.',o:[['dbl','Si confirma otro socio o se pulsa otra vez: rechazo']]},
+{id:'eje',n:'Ejecutar',d:'Relee <code>modified</code> y escribe cada acción con la clave API del socio que confirma: el historial de Frappe lo muestra como autor.',x:[['Frappe CRM','escribe con la clave del socio'],['PostgreSQL','auditoría']],o:[['cfl','Si la ficha cambió: propuesta nueva'],['par','Si Frappe falla a mitad: reintentar lo pendiente']]},
+{id:'ans',n:'Respuesta',d:'El socio recibe exactamente qué se hizo y qué no.'}
+];
+const ALL=ST.map(s=>s.id);
+const CA=[
+{id:'voz',n:'Nota de voz con cambios',r:ALL,x:'',w:'Sí, 4 acciones',t:'T06, T14',res:'Cuatro cambios en Frappe, firmados por el socio que confirmó.',m:{
+msg:'«He hablado con Javier Martínez, le interesa invertir 200.000 euros en el proyecto Madrid. Recuérdame llamarle el viernes.»',
+rec:'Actualización nueva: se procesa.',
+idn:'Es un socio activo.',
+int:'Se transcribe el audio y se borra. La IA devuelve cuatro acciones: estado, oportunidad, nota y tarea.',
+rsv:'Hay un solo Javier Martínez y el proyecto Madrid está en el catálogo. Dicho el miércoles 2 de diciembre de 2026, «el viernes» es el 4.',
+pro:'Contactado → Cualificado; oportunidad Proyecto Madrid de 200.000 EUR; la nota; la tarea «Llamar a Javier Martínez».',
+con:'El socio pulsa Confirmar.',
+eje:'Las cuatro acciones se escriben en Frappe con su clave, una a una.',
+ans:'«Hecho: estado Cualificado, oportunidad de 200.000 EUR, nota y tarea para el viernes 4.»'}},
+{id:'cmd',n:'Consulta con /buscar',r:['msg','rec','idn','int','rsv','ans'],x:'',w:'No',t:'T02',res:'El bot responde con las coincidencias. Las lecturas no necesitan confirmación.',m:{
+msg:'/buscar Martínez',
+int:'Es un comando: no pasa por la IA.',
+rsv:'Busca por nombre en Frappe con la clave del socio, que ve toda la cartera compartida.',
+ans:'Las coincidencias, cada una con un botón para ver su ficha.'}},
+{id:'unk',n:'Alguien que no es socio',r:['msg','rec','idn'],x:'unk',w:'No',t:'T01',res:'Respuesta genérica sin ningún dato; el intento queda registrado.',m:{
+msg:'Un desconocido encuentra el bot y escribe.',
+idn:'Su ID de Telegram no corresponde a ningún socio activo.'}},
+{id:'ia',n:'IA no disponible',r:['msg','rec','idn','int'],x:'ia',w:'No',t:'T13',res:'El bot avisa y ofrece los comandos de texto. No se escribe nada.',m:{
+msg:'Un mensaje de texto libre.',
+int:'El proveedor de IA no responde dentro del tiempo máximo.'}},
+{id:'can',n:'Cancelada o caducada',r:['msg','rec','idn','int','rsv','pro'],x:'can',w:'No',t:'T10',res:'La propuesta queda cancelada o caducada y nada llega a Frappe.',m:{
+pro:'El socio pulsa Cancelar, o pasan 15 minutos sin respuesta.'}},
+{id:'dbl',n:'Doble pulsación',r:ALL,x:'dbl',w:'Sí, una sola vez',t:'T08, T09, T21',res:'La primera pulsación gana el paso a en curso; la segunda encuentra la propuesta ya en curso y se rechaza.',m:{
+con:'Dos pulsaciones casi a la vez: solo una pasa de pendiente a en curso.',
+eje:'Las acciones se ejecutan una vez.'}},
+{id:'cfl',n:'Alguien cambió la ficha',r:['msg','rec','idn','int','rsv','pro','con','eje'],x:'cfl',w:'No',t:'T11',res:'No se sobrescribe nada: el bot prepara una propuesta nueva con los datos actuales.',m:{
+pro:'Se guarda el modified de la ficha en ese momento.',
+con:'El socio confirma unos minutos después.',
+eje:'Entretanto otro socio cambió la ficha desde la web: modified no coincide y no se escribe.'}},
+{id:'par',n:'Frappe falla a mitad',r:ALL,x:'par',w:'En parte',t:'T12, T17',res:'La propuesta queda parcial; Reintentar ejecuta solo lo que falta.',m:{
+eje:'La nota y la tarea se guardan; Frappe deja de responder al crear la oportunidad.',
+ans:'«Nota y tarea guardadas; la oportunidad no se pudo crear: reintentar.»'}}
+];
+const map=document.getElementById('map'),tok=document.getElementById('tok'),cases=document.getElementById('cases');
+map.innerHTML=ST.map(s=>`<li class="st" id="s-${s.id}"><span class="dot"></span><div class="body"><h3>${s.n}</h3><p>${s.d}</p><p class="note" hidden></p><div class="tags">${(s.x||[]).map(x=>`<span class="tag"><b>${x[0]}</b> · ${x[1]}</span>`).join('')}${(s.o||[]).map(o=>`<span class="tag out" data-o="${o[0]}">${o[1]}</span>`).join('')}</div></div></li>`).join('');
+cases.innerHTML=CA.map(c=>`<button type="button" id="c-${c.id}" aria-pressed="false">${c.n}</button>`).join('');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur=CA[0];
+const ys=c=>c.r.map(id=>document.getElementById('s-'+id).offsetTop-3);
+function place(c){tok.getAnimations().forEach(a=>a.cancel());const y=ys(c);tok.style.transform=`translateY(${y[y.length-1]}px)`}
+function pick(id,animate){
+const c=CA.find(k=>k.id===id)||CA[0];cur=c;
+const idx=c.r.map(r=>ALL.indexOf(r)),a=idx[0],b=idx[idx.length-1];
+ST.forEach((s,i)=>{
+const li=document.getElementById('s-'+s.id),on=c.r.includes(s.id);
+li.classList.toggle('on',on);li.classList.toggle('pass',!on&&i>a&&i<b);li.classList.toggle('dim',!on);li.classList.toggle('seg',i>=a&&i<b);
+const n=li.querySelector('.note'),t=c.m[s.id];
+if(on&&t){n.textContent=t;n.hidden=false}else{n.hidden=true}
+});
+document.querySelectorAll('.out').forEach(o=>o.classList.toggle('hit',o.dataset.o===c.x));
+CA.forEach(k=>document.getElementById('c-'+k.id).setAttribute('aria-pressed',String(k===c)));
+document.getElementById('rn').textContent=c.n;
+document.getElementById('rt').textContent=c.res;
+document.getElementById('rw').textContent=c.w;
+document.getElementById('rr').textContent=`${c.r.length} de ${ST.length} estaciones`;
+document.getElementById('rp').textContent=c.t;
+if(!animate||reduce){place(c);return}
+tok.getAnimations().forEach(k=>k.cancel());
+const y=ys(c);
+const an=tok.animate(y.map(v=>({transform:`translateY(${v}px)`})),{duration:Math.min(2600,300*y.length),easing:'ease-in-out',fill:'forwards'});
+an.onfinish=()=>place(c);
+}
+cases.addEventListener('click',e=>{const bt=e.target.closest('button');if(bt)pick(bt.id.slice(2),true)});
+pick('voz',false);
+const ro=new ResizeObserver(()=>place(cur));ro.observe(document.getElementById('mapw'));
+}
+</script>
+</body>
+</html>
