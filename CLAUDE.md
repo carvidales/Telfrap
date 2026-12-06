@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Telfrap is an investor CRM for three partners: Frappe CRM as system of record, plus a FastAPI assistant service (Telegram bot, AI, daily summary) with its own PostgreSQL. Docs, comments, UI strings and commit-facing text are in Spanish.
 
-The repository currently holds documentation only: no code, Compose file, Makefile or CI. Earlier code was removed; do not restore or reuse it unless asked.
+The repository holds the docs and the Etapa 1 development environment: `compose.yml`, `Makefile`, the backup and restore scripts in `infrastructure/`, the service skeleton in `service/` (FastAPI, `/health`, Alembic, JSON logs) and CI in `.github/workflows/ci.yml`. The Telegram bot and later modules (§5.2) are not written yet. Earlier code was removed; do not restore or reuse it unless asked.
 
 - `PLAN_DESARROLLO_FRAPPE_CRM.md` (v2.4) is the spec. `§N` and test IDs `T01`–`T24` refer to it. Planned layout is in §16.
 - `ETAPAS_DESARROLLO.md` tracks status per stage (🟢 done, 🟡 in progress, 🔴 pending or blocked, 🔵 early work). Update it when a state changes.
@@ -34,7 +34,20 @@ Only fictitious data: real data is blocked until the RGPD stage (Etapa 8) is clo
 - `closed_date` is only set automatically for a status named `Won`; fill it for «Invierte».
 - Converting a lead only changes its status if `Qualified` exists, so «Cualificado» must be set explicitly.
 - `ghcr.io/frappe/crm:stable` was found not to contain the `crm` app: pin versions.
+- A new site has empty time zone and language (Frappe then uses UTC+5:30) and its scheduler disabled; the Etapa 3 script must set Europe/Madrid and Spanish.
+
+## Commands
+
+There is no Python or uv on the host: tests and locking run in containers.
+
+- `make up` builds and starts everything; `make down` stops it. Never `docker compose down -v`: it deletes the Frappe and PostgreSQL volumes.
+- `make test` runs `ruff check`, `ruff format --check` and pytest in the `service-test` container against a throwaway `postgres-test` (Compose profile `test`). One test: `docker compose --profile test run --rm --build service-test pytest tests/test_health.py -k ok`. Without `TEST_DATABASE_URL` the database tests skip.
+- `make lock` after changing dependencies in `service/pyproject.toml`; the image builds with `uv sync --frozen`.
+- `make backup` / `./infrastructure/restore.sh <file>`; `make logs s=service`.
+- Frappe commands: `docker compose exec backend bench --site "$SITE_NAME" ...` (site `crm.telfrap.localhost`, reached by IP through nginx).
+- Migrations live in `service/alembic/versions/` with numbered revisions (`0001`, `0002`, ...); write them by hand following `0001`. They run at container start (`service/start.sh`).
+- Service code: identifiers in English, comments, log messages and docstrings in Spanish. Settings come only from environment variables (`service/app/config.py`), so the same image runs on Railway.
 
 ## Environment
 
-Staging (ensayo) and production are separate Railway environments (webhook); staging is created at step 9.1 and production is duplicated from it. This machine is the development server only, reached over the private network, without proxy or HTTPS, using Telegram polling. It also hosts unrelated Docker services; touch only the `telfrap` and `telfrap-demo` Compose projects unless asked.
+Staging (ensayo) and production are separate Railway environments (webhook); staging is created at step 9.1 and production is duplicated from it. This machine is the development server only, reached over the private network, without proxy or HTTPS, using Telegram polling. It also hosts unrelated Docker services; touch only the `telfrap` and `telfrap-demo` Compose projects unless asked. `telfrap` is this repository's `compose.yml` (CRM on `LAN_IP:8080`, service on `LAN_IP:8000`, values in `.env`); `telfrap-demo` is the stopped Etapa 0 demo, whose Compose file was removed.

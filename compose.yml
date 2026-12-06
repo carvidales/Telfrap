@@ -1,0 +1,225 @@
+# Entorno de desarrollo de Telfrap (Etapa 1 del plan, §4.5 y §4.6).
+# Solo para el servidor de desarrollo, en la red privada y con datos ficticios.
+# Ensayo y producción van en Railway, que despliega cada servicio por separado
+# con las mismas variables de entorno: no usa este fichero.
+#
+# Versiones fijadas (política de versiones de §4.6). Para actualizar, cambiar la
+# etiqueta aquí, probar primero en ensayo y hacer antes una copia de seguridad.
+
+name: telfrap
+
+x-frappe: &frappe
+  image: ghcr.io/frappe/crm:v16.6.0 # Frappe CRM 16.6.0 con Frappe 16.62.2
+  restart: unless-stopped
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+
+x-frappe-ready: &frappe-ready
+  configurator:
+    condition: service_completed_successfully
+  create-site:
+    condition: service_completed_successfully
+
+services:
+  # --- Frappe CRM ----------------------------------------------------------
+
+  mariadb:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Falta DB_ROOT_PASSWORD en .env}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    volumes:
+      - mariadb-data:/var/lib/mysql
+
+  # Caché de Frappe: no necesita persistencia.
+  redis-cache:
+    image: redis:6.2.24-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+  # Colas de trabajos y tiempo real de Frappe.
+  redis-queue:
+    image: redis:6.2.24-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-queue-data:/data
+
+  # Escribe la configuración común de Frappe en el volumen de sitios.
+  configurator:
+    <<: *frappe
+    restart: "no"
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -e
+        ls -1 apps > sites/apps.txt
+        bench set-config -g db_host mariadb
+        bench set-config -gp db_port 3306
+        bench set-config -g redis_cache redis://redis-cache:6379
+        bench set-config -g redis_queue redis://redis-queue:6379
+        bench set-config -g redis_socketio redis://redis-queue:6379
+        bench set-config -gp socketio_port 9000
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis-cache:
+        condition: service_started
+      redis-queue:
+        condition: service_started
+
+  # Crea el sitio con la app crm la primera vez; en los arranques siguientes
+  # solo actualiza host_name. Las contraseñas pasan como argumentos de bench:
+  # aceptable en desarrollo, con datos ficticios.
+  create-site:
+    <<: *frappe
+    restart: "no"
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -e
+        wait-for-it -q -t 120 mariadb:3306
+        wait-for-it -q -t 120 redis-cache:6379
+        wait-for-it -q -t 120 redis-queue:6379
+        if [ -f "sites/$$SITE_NAME/site_config.json" ]; then
+          echo "El sitio $$SITE_NAME ya existe"
+        else
+          bench new-site "$$SITE_NAME" \
+            --db-root-username root \
+            --db-root-password "$$DB_ROOT_PASSWORD" \
+            --mariadb-user-host-login-scope=% \
+            --admin-password "$$ADMIN_PASSWORD" \
+            --install-app crm \
+            --set-default
+          bench --site "$$SITE_NAME" enable-scheduler
+        fi
+        bench --site "$$SITE_NAME" set-config host_name "$$HOST_NAME"
+    environment:
+      SITE_NAME: ${SITE_NAME:?Falta SITE_NAME en .env}
+      HOST_NAME: http://${LAN_IP}:${CRM_PORT}
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Falta ADMIN_PASSWORD en .env}
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+
+  backend:
+    <<: *frappe
+    environment:
+      GUNICORN_WORKERS: "2"
+    depends_on: *frappe-ready
+
+  websocket:
+    <<: *frappe
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    depends_on: *frappe-ready
+
+  # Un solo worker para todas las colas: basta en desarrollo y ahorra memoria.
+  queue:
+    <<: *frappe
+    command: ["bench", "worker", "--queue", "short,default,long"]
+    depends_on: *frappe-ready
+
+  scheduler:
+    <<: *frappe
+    command: ["bench", "schedule"]
+    depends_on: *frappe-ready
+
+  # nginx: sirve la web del CRM y reenvía al backend y al websocket.
+  # Cualquier nombre o IP con que se acceda va al sitio SITE_NAME.
+  frontend:
+    <<: *frappe
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: ${SITE_NAME}
+      CLIENT_MAX_BODY_SIZE: 50m
+    ports:
+      # Solo en la IP privada y por HTTP (paso 1.5).
+      - ${LAN_IP:?Falta LAN_IP en .env}:${CRM_PORT:-8080}:8080
+    depends_on:
+      backend:
+        condition: service_started
+      websocket:
+        condition: service_started
+
+  # --- Servicio asistente --------------------------------------------------
+
+  postgres:
+    image: postgres:16.16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: telfrap
+      POSTGRES_DB: telfrap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "telfrap", "-d", "telfrap"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  service:
+    build:
+      context: service
+    restart: unless-stopped
+    environment:
+      APP_ENV: desarrollo
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: telfrap
+      POSTGRES_DB: telfrap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - ${LAN_IP}:${BOT_PORT:-8000}:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # --- Pruebas (make test) -------------------------------------------------
+  # Base de datos desechable, en memoria, para las pruebas de migraciones.
+
+  postgres-test:
+    image: postgres:16.16
+    profiles: [test]
+    environment:
+      POSTGRES_USER: prueba
+      POSTGRES_DB: prueba
+      POSTGRES_PASSWORD: prueba
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "prueba", "-d", "prueba"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  service-test:
+    build:
+      context: service
+      target: test
+    profiles: [test]
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://prueba:prueba@postgres-test:5432/prueba
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+
+volumes:
+  mariadb-data:
+  redis-queue-data:
+  sites:
+  logs:
+  postgres-data:
