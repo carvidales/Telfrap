@@ -15,6 +15,14 @@ Probado en la demo local con Frappe CRM 16.6.0 y Frappe 16.62.2, con datos ficti
 ## Pendiente
 - Notas, tareas, oportunidades, conversión de lead y control de `modified`.
 - Permiso de borrado para `Sales Manager` aplicado por script (decisión 0005), y que lo borrado queda en `Deleted Document` con su autor y es restaurable.
+- Zona horaria Europe/Madrid e idioma español en `System Settings`, por script (Etapa 3): ver abajo.
+
+## Sitio de desarrollo (Etapa 1)
+Comprobado el 5 de diciembre de 2026 con el `compose.yml` del repositorio.
+- `bench new-site` deja vacíos la zona horaria y el idioma de `System Settings`. Frappe usa entonces la hora de India (UTC+5:30): las copias de las 23:37 UTC salían fechadas a las 05:07 del día siguiente.
+- En un sitio nuevo el planificador está desactivado. `create-site` lo activa al crear el sitio.
+- `DELETE /api/resource/CRM%20Lead/{name}` respondió 202, no 200. Dos segundos después el lead ya no existía (404).
+- `bench backup --with-files` y `bench restore` funcionan con la imagen fijada; los usan `infrastructure/backup.sh` y `restore.sh`.
 
 ## Imagen
 `ghcr.io/frappe/crm:stable` (creada el 2026-11-04) no incluía la app `crm`. Se fija `v16.6.0`.
