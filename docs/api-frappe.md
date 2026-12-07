@@ -23,6 +23,7 @@ Comprobado el 5 de diciembre de 2026 con el `compose.yml` del repositorio.
 - En un sitio nuevo el planificador está desactivado. `create-site` lo activa al crear el sitio.
 - `DELETE /api/resource/CRM%20Lead/{name}` respondió 202, no 200. Dos segundos después el lead ya no existía (404).
 - `bench backup --with-files` y `bench restore` funcionan con la imagen fijada; los usan `infrastructure/backup.sh` y `restore.sh`.
+- Sin sesión iniciada, `GET /crm` responde 403 («Not Permitted») en vez de redirigir al acceso. Se entra por `/login?redirect-to=/crm` (comprobado el 7 de diciembre de 2026).
 
 ## Imagen
 `ghcr.io/frappe/crm:stable` (creada el 2026-11-04) no incluía la app `crm`. Se fija `v16.6.0`.

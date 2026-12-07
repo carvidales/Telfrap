@@ -7,7 +7,7 @@ PYTHON_IMAGE := python:3.12.16-slim
 # Lee una variable de .env sin ejecutar el fichero.
 env = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1)
 
-.PHONY: help up down ps logs test backup lock
+.PHONY: help up down ps logs test backup lock socios
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
@@ -29,6 +29,9 @@ logs: ## Sigue los logs (todos, o uno con s=servicio)
 test: ## ruff y pytest del servicio, con un PostgreSQL desechable
 	$(COMPOSE) --profile test run --rm --build service-test; \
 	  status=$$?; $(COMPOSE) --profile test rm -fsv postgres-test >/dev/null 2>&1; exit $$status
+
+socios: ## Socios del bot: make socios a='lista' (alta "Nombre", invitar ID, baja ID)
+	$(COMPOSE) exec service python -m app.auth $(or $(a),lista)
 
 backup: ## Copia cifrada de Frappe y PostgreSQL en BACKUP_DIR
 	./infrastructure/backup.sh

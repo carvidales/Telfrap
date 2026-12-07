@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Telfrap is an investor CRM for three partners: Frappe CRM as system of record, plus a FastAPI assistant service (Telegram bot, AI, daily summary) with its own PostgreSQL. Docs, comments, UI strings and commit-facing text are in Spanish.
 
-The repository holds the docs and the Etapa 1 development environment: `compose.yml`, `Makefile`, the backup and restore scripts in `infrastructure/`, the service skeleton in `service/` (FastAPI, `/health`, Alembic, JSON logs) and CI in `.github/workflows/ci.yml`. The Telegram bot and later modules (§5.2) are not written yet. Earlier code was removed; do not restore or reuse it unless asked.
+The repository holds the docs and the development environment: `compose.yml`, `Makefile`, the backup and restore scripts in `infrastructure/`, the service in `service/` and CI in `.github/workflows/ci.yml`. The service has the Etapa 1 skeleton (FastAPI, `/health`, Alembic, JSON logs) and the Etapa 2 bot: polling, partners signed up by invitation link, `/ayuda` and test buttons, with no CRM access. The modules of Etapa 3 onwards (§5.2) are not written yet. Earlier code was removed; do not restore or reuse it unless asked.
 
 - `PLAN_DESARROLLO_FRAPPE_CRM.md` (v2.4) is the spec. `§N` and test IDs `T01`–`T24` refer to it. Planned layout is in §16.
 - `ETAPAS_DESARROLLO.md` tracks status per stage (🟢 done, 🟡 in progress, 🔴 pending or blocked, 🔵 early work). Update it when a state changes.
@@ -47,6 +47,9 @@ There is no Python or uv on the host: tests and locking run in containers.
 - Frappe commands: `docker compose exec backend bench --site "$SITE_NAME" ...` (site `crm.telfrap.localhost`, reached by IP through nginx).
 - Migrations live in `service/alembic/versions/` with numbered revisions (`0001`, `0002`, ...); write them by hand following `0001`. They run at container start (`service/start.sh`).
 - Service code: identifiers in English, comments, log messages and docstrings in Spanish. Settings come only from environment variables (`service/app/config.py`), so the same image runs on Railway.
+- Service layout: `app/telegram/` is the only place that imports aiogram; it turns updates into the common contract in `app/messages.py` (§7.3) and `app/assistant.py` decides the reply without knowing the channel. `tests/test_architecture.py` enforces this. New tables go in their module's `models.py` and in `app/models.py`; a test checks the models against the migrations.
+- The bot runs inside `service` when `TELEGRAM_MODE=polling` (set in the development `.env`); `off` starts without it. Only one polling instance per bot token: never start a second copy of the service with the real token. Tests never connect to Telegram; they feed simulated updates from `tests/updates.py`.
+- Partners are managed with `make socios a='lista'` (`alta "Nombre"`, `invitar ID`, `baja ID`), which runs `python -m app.auth` in the service container.
 
 ## Environment
 

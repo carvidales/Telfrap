@@ -4,7 +4,12 @@ Las fichas de clientes viven solo en Frappe: aquí nunca se guardan.
 """
 
 from sqlalchemy import MetaData
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase
 
 from app.config import Settings
@@ -18,12 +23,19 @@ NAMING_CONVENTION = {
     "pk": "pk_%(table_name)s",
 }
 
+Sessions = async_sessionmaker[AsyncSession]
+
 
 class Base(DeclarativeBase):
-    """Base de los modelos; las tablas llegan con las etapas 2, 5 y 7."""
+    """Base de los modelos. Todas las tablas se reúnen en `app.models`."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 def create_engine(settings: Settings) -> AsyncEngine:
-    return create_async_engine(settings.database(), pool_pre_ping=True)
+    # hide_parameters: los errores de SQL no llevan los valores, que acabarían en los logs.
+    return create_async_engine(settings.database(), pool_pre_ping=True, hide_parameters=True)
+
+
+def create_sessions(engine: AsyncEngine) -> Sessions:
+    return async_sessionmaker(engine, expire_on_commit=False)

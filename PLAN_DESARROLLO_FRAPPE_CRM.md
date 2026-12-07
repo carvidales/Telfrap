@@ -1,7 +1,7 @@
 # Plan de desarrollo — CRM de inversores para inversión inmobiliaria
 
 **Versión:** 2.4 · 5 de diciembre de 2026 (2.3: 4 de diciembre; 2.2: 3 de diciembre; 2.1: 3 de diciembre; 2.0 y 1.0: 2 de diciembre de 2026)  
-**Estado:** en ejecución; Etapa 0 cerrada el 5 de diciembre de 2026  
+**Estado:** en ejecución; Etapa 0 cerrada el 5 de diciembre de 2026, y Etapas 1 y 2 el 7 de diciembre de 2026  
 **Equipo:** 1 desarrollador; 3 socios usuarios  
 **Enfoque:** Frappe CRM como sistema de registro, un servicio propio en FastAPI para el asistente y PostgreSQL para el estado técnico del asistente. OpenAI como proveedor de IA inicial, detrás de un adaptador intercambiable.  
 **Canales:** Telegram primero; WhatsApp en una entrega posterior.
@@ -1222,7 +1222,7 @@ Una tarea está terminada cuando:
 
 Un hito está alcanzado cuando existe una evidencia reproducible (resultados de pruebas, capturas o una demostración) y lo acepta su responsable.
 
-**Siguiente acción inmediata:** la Etapa 1 (entorno de desarrollo), que es requisito de la Etapa 2. El paso 2.1 está hecho: el bot de desarrollo existe, no se puede añadir a grupos y se usó en la prueba de viabilidad. La Etapa 0 está cerrada: H0 alcanzado el 5 de diciembre de 2026.
+**Siguiente acción inmediata:** la Etapa 3 (configuración de Frappe CRM). Las etapas 0, 1 y 2 están cerradas: H0 alcanzado el 5 de diciembre de 2026, y H1 y H2 el 7 de diciembre de 2026. Con H2 se completa el primer bloque sugerido (§12.5): el bot da de alta a los usuarios por enlace y responde desde el móvil, sin datos de clientes.
 
 ---
 

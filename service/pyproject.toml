@@ -1,10 +1,11 @@
 [project]
 name = "telfrap-service"
-version = "0.1.0"
+version = "0.2.0"
 description = "Asistente de Telfrap: bot de Telegram, IA y resumen diario sobre Frappe CRM"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "aiogram>=3.20",
     "alembic>=1.16",
     "fastapi>=0.120",
     "psycopg[binary]>=3.2",
