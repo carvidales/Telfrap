@@ -182,6 +182,11 @@ services:
       POSTGRES_USER: telfrap
       POSTGRES_DB: telfrap
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Bot de Telegram (Etapa 2): off o polling. Con polling hace falta el token.
+      # Solo una instancia en polling por bot: no levantar dos copias del servicio.
+      TELEGRAM_MODE: ${TELEGRAM_MODE:-off}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ADMIN_ID: ${TELEGRAM_ADMIN_ID:-}
     ports:
       - ${LAN_IP}:${BOT_PORT:-8000}:8000
     depends_on:

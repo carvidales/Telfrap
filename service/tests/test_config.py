@@ -52,3 +52,42 @@ def test_lee_variables_de_entorno(monkeypatch):
     settings = Settings()
     assert settings.app_env == "ensayo"
     assert settings.port == 9123
+
+
+BOT_TOKEN = "123456:" + "A" * 35
+
+
+def test_telegram_apagado_por_defecto():
+    settings = Settings()
+    assert settings.telegram_mode == "off"
+    assert settings.telegram_bot_token is None
+    assert settings.telegram_admin_id is None
+
+
+def test_polling_necesita_token():
+    with pytest.raises(ValidationError, match="TELEGRAM_BOT_TOKEN"):
+        Settings(telegram_mode="polling")
+    settings = Settings(telegram_mode="POLLING", telegram_bot_token=BOT_TOKEN)
+    assert settings.telegram_mode == "polling"
+
+
+def test_el_modo_webhook_todavia_no_existe():
+    with pytest.raises(ValidationError):
+        Settings(telegram_mode="webhook", telegram_bot_token=BOT_TOKEN)
+
+
+def test_variables_de_telegram_vacias(monkeypatch):
+    # compose.yml las pasa vacías cuando no están en .env.
+    monkeypatch.setenv("TELEGRAM_MODE", "off")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setenv("TELEGRAM_ADMIN_ID", "")
+    settings = Settings()
+    assert settings.telegram_bot_token is None
+    assert settings.telegram_admin_id is None
+
+
+def test_el_token_del_bot_no_se_muestra_en_repr(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_ADMIN_ID", "42")
+    settings = Settings(telegram_mode="polling", telegram_bot_token=BOT_TOKEN)
+    assert BOT_TOKEN not in repr(settings)
+    assert settings.telegram_admin_id == 42
